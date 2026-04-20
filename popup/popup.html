@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI 简历填写助手</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <span class="logo">📝</span>
+      <div>
+        <div class="title">AI 简历填写助手</div>
+        <div class="subtitle">智能识别并自动填写网申表单</div>
+      </div>
+    </div>
+
+    <!-- 状态提示 -->
+    <div id="status-bar" class="status-bar hidden"></div>
+
+    <!-- 简历状态 -->
+    <div class="resume-status" id="resume-status">
+      <div class="status-icon" id="status-icon">⚠️</div>
+      <div class="status-text" id="status-text">尚未配置简历信息</div>
+    </div>
+
+    <!-- 主要操作按钮 -->
+    <button class="btn btn-primary" id="btn-fill" disabled>
+      🪄 自动填写当前页面
+    </button>
+
+    <button class="btn btn-secondary" id="btn-scan">
+      🔍 扫描页面字段
+    </button>
+
+    <!-- 扫描结果 -->
+    <div id="scan-results" class="scan-results hidden">
+      <div class="section-title">页面字段扫描结果</div>
+      <div id="scan-list"></div>
+    </div>
+
+    <!-- 填写结果 -->
+    <div id="fill-results" class="fill-results hidden">
+      <div class="result-summary" id="result-summary"></div>
+      <div id="result-list"></div>
+    </div>
+
+    <!-- 底部操作 -->
+    <div class="footer-actions">
+      <button class="btn btn-link" id="btn-options">⚙️ 设置简历 / 配置</button>
+    </div>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

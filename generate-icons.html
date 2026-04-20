@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html>
+<head><title>生成图标</title></head>
+<body>
+<p>点击按钮生成图标文件，然后保存到 icons/ 文件夹</p>
+<button onclick="generateAll()">生成所有图标</button>
+<div id="output"></div>
+<script>
+function generateIcon(size) {
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext("2d");
+
+  // 背景渐变
+  const grad = ctx.createLinearGradient(0, 0, size, size);
+  grad.addColorStop(0, "#667eea");
+  grad.addColorStop(1, "#764ba2");
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.roundRect(0, 0, size, size, size * 0.2);
+  ctx.fill();
+
+  // 白色文档图标
+  const pad = size * 0.2;
+  const w = size - pad * 2;
+  const h = size - pad * 2;
+  ctx.fillStyle = "white";
+  ctx.beginPath();
+  ctx.roundRect(pad, pad, w, h, size * 0.05);
+  ctx.fill();
+
+  // 线条
+  ctx.strokeStyle = "#667eea";
+  ctx.lineWidth = size * 0.06;
+  ctx.lineCap = "round";
+  const lx = pad + w * 0.15;
+  const rx = pad + w * 0.85;
+  const lines = [0.3, 0.5, 0.7];
+  for (const y of lines) {
+    ctx.beginPath();
+    ctx.moveTo(lx, pad + h * y);
+    ctx.lineTo(rx, pad + h * y);
+    ctx.stroke();
+  }
+
+  return canvas.toDataURL("image/png");
+}
+
+function generateAll() {
+  const output = document.getElementById("output");
+  output.innerHTML = "";
+  [16, 48, 128].forEach(size => {
+    const dataUrl = generateIcon(size);
+    const div = document.createElement("div");
+    div.style.margin = "10px 0";
+    div.innerHTML = `
+      <p>icon${size}.png</p>
+      <img src="${dataUrl}" width="${size}" height="${size}" style="border:1px solid #ccc">
+      <br>
+      <a download="icon${size}.png" href="${dataUrl}">下载 icon${size}.png</a>
+    `;
+    output.appendChild(div);
+  });
+}
+</script>
+</body>
+</html>
