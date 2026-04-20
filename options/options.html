@@ -12,29 +12,115 @@
       <span class="logo">📝</span>
       <div>
         <h1>AI 简历填写助手</h1>
-        <p>配置您的简历信息，插件将根据这些信息自动填写网申表单</p>
+        <p>上传简历文件，AI 自动解析后帮你填写任意网申表单</p>
       </div>
     </div>
 
     <div class="toast hidden" id="toast"></div>
 
     <div class="tabs">
-      <button class="tab active" data-tab="basic">基本信息</button>
+      <button class="tab active" data-tab="upload">📄 上传简历</button>
+      <button class="tab" data-tab="basic">基本信息</button>
       <button class="tab" data-tab="education">教育经历</button>
       <button class="tab" data-tab="work">工作经历</button>
       <button class="tab" data-tab="intention">求职意向</button>
       <button class="tab" data-tab="other">其他信息</button>
-      <button class="tab" data-tab="ai">AI 设置</button>
+      <button class="tab" data-tab="ai">⚙️ AI 设置</button>
     </div>
 
     <form id="resume-form">
 
+      <!-- ──────── 上传简历（核心功能）──────── -->
+      <div class="tab-panel active" id="tab-upload">
+        <div class="upload-hero">
+          <div class="upload-icon">🤖</div>
+          <h2>上传简历，AI 自动识别</h2>
+          <p>支持 Word (.docx) 和 PDF 格式，上传后 AI 自动提取所有字段，无需手动填写</p>
+        </div>
+
+        <!-- API Key 快速配置（上传前必须） -->
+        <div class="quick-api-box" id="quick-api-box">
+          <div class="quick-api-title">⚠️ 首次使用需要配置 Claude API Key</div>
+          <div class="quick-api-row">
+            <input type="password" id="quick-api-key" placeholder="sk-ant-api03-..." style="flex:1">
+            <button type="button" class="btn btn-sm" id="btn-save-api-key">保存</button>
+          </div>
+          <div class="field-hint" style="margin-top:6px">
+            API Key 免费申请：<a href="https://console.anthropic.com" target="_blank">console.anthropic.com</a>（需要注册）
+          </div>
+        </div>
+
+        <!-- 拖拽上传区 -->
+        <div class="drop-zone" id="drop-zone">
+          <div class="drop-icon">📂</div>
+          <div class="drop-text">拖拽文件到这里，或点击选择文件</div>
+          <div class="drop-hint">支持 .docx（Word）· .pdf 格式</div>
+          <input type="file" id="file-input" accept=".docx,.pdf" style="display:none">
+          <button type="button" class="btn btn-outline" onclick="document.getElementById('file-input').click()" style="margin-top:12px">
+            选择简历文件
+          </button>
+        </div>
+
+        <!-- 解析进度 -->
+        <div class="parse-progress hidden" id="parse-progress">
+          <div class="progress-spinner"></div>
+          <div class="progress-text" id="progress-text">正在读取文件...</div>
+        </div>
+
+        <!-- 解析结果预览 -->
+        <div class="parse-result hidden" id="parse-result">
+          <div class="result-header">
+            <span class="result-icon">✅</span>
+            <span class="result-title">解析完成！请检查并确认以下信息</span>
+          </div>
+          <div class="result-preview" id="result-preview"></div>
+          <div class="result-actions">
+            <button type="button" class="btn btn-primary" id="btn-confirm-resume">
+              ✅ 确认保存，开始使用
+            </button>
+            <button type="button" class="btn btn-outline" id="btn-re-upload">
+              🔄 重新上传
+            </button>
+          </div>
+        </div>
+
+        <!-- 已有简历提示 -->
+        <div class="existing-resume hidden" id="existing-resume">
+          <div class="existing-icon">👤</div>
+          <div class="existing-info">
+            <div class="existing-name" id="existing-name"></div>
+            <div class="existing-detail" id="existing-detail"></div>
+          </div>
+          <button type="button" class="btn btn-outline btn-sm" id="btn-update-resume">重新上传</button>
+        </div>
+
+        <div class="upload-tips">
+          <div class="tips-title">使用说明</div>
+          <div class="tip-item">
+            <span class="tip-num">1</span>
+            <span>配置 Claude API Key（一次性，永久有效）</span>
+          </div>
+          <div class="tip-item">
+            <span class="tip-num">2</span>
+            <span>上传你的 Word 或 PDF 简历</span>
+          </div>
+          <div class="tip-item">
+            <span class="tip-num">3</span>
+            <span>AI 自动解析所有字段，保存到本地</span>
+          </div>
+          <div class="tip-item">
+            <span class="tip-num">4</span>
+            <span>打开任意招聘网站，点击页面右下角 📝 按钮即可一键填写</span>
+          </div>
+        </div>
+      </div>
+
       <!-- ──────── 基本信息 ──────── -->
-      <div class="tab-panel active" id="tab-basic">
+      <div class="tab-panel" id="tab-basic">
         <div class="section-title">基本信息</div>
         <div class="form-grid">
           <div class="form-group">
-            <label>姓名 *</label>
+            <label>姓名</label>
             <input type="text" name="name" placeholder="张三">
           </div>
           <div class="form-group">
@@ -47,7 +133,7 @@
           </div>
           <div class="form-group">
             <label>出生日期</label>
-            <input type="text" name="birthday" placeholder="1999-01-01 或 1999年1月1日">
+            <input type="text" name="birthday" placeholder="1999-01-01">
           </div>
           <div class="form-group">
             <label>年龄</label>
@@ -58,7 +144,7 @@
             <input type="text" name="idCard" placeholder="110101199901011234">
           </div>
           <div class="form-group">
-            <label>民族 / 国籍</label>
+            <label>民族</label>
             <input type="text" name="nationality" placeholder="汉族">
           </div>
           <div class="form-group">
@@ -68,7 +154,6 @@
               <option value="中共党员">中共党员</option>
               <option value="共青团员">共青团员</option>
               <option value="群众">群众</option>
-              <option value="民主党派">民主党派</option>
             </select>
           </div>
           <div class="form-group">
@@ -83,16 +168,12 @@
             <label>现居地址</label>
             <input type="text" name="address" placeholder="北京市朝阳区XXX小区">
           </div>
-        </div>
-
-        <div class="section-title" style="margin-top:20px">联系方式</div>
-        <div class="form-grid">
           <div class="form-group">
-            <label>手机号 *</label>
+            <label>手机号</label>
             <input type="tel" name="phone" placeholder="13800138000">
           </div>
           <div class="form-group">
-            <label>邮箱 *</label>
+            <label>邮箱</label>
             <input type="email" name="email" placeholder="zhangsan@email.com">
           </div>
           <div class="form-group">
@@ -104,10 +185,10 @@
 
       <!-- ──────── 教育经历 ──────── -->
       <div class="tab-panel" id="tab-education">
-        <div class="section-title">最高学历信息</div>
+        <div class="section-title">最高学历</div>
         <div class="form-grid">
           <div class="form-group">
-            <label>学历 *</label>
+            <label>学历</label>
             <select name="education.degree">
               <option value="">请选择</option>
               <option value="博士">博士</option>
@@ -126,11 +207,11 @@
             </select>
           </div>
           <div class="form-group">
-            <label>毕业院校 *</label>
+            <label>毕业院校</label>
             <input type="text" name="education.school" placeholder="北京大学">
           </div>
           <div class="form-group">
-            <label>专业 *</label>
+            <label>专业</label>
             <input type="text" name="education.major" placeholder="计算机科学与技术">
           </div>
           <div class="form-group">
@@ -150,7 +231,7 @@
 
       <!-- ──────── 工作经历 ──────── -->
       <div class="tab-panel" id="tab-work">
-        <div class="section-title">工作经历概况</div>
+        <div class="section-title">工作经历</div>
         <div class="form-grid">
           <div class="form-group">
             <label>工作年限</label>
@@ -165,24 +246,20 @@
             </select>
           </div>
           <div class="form-group">
-            <label>当前 / 最近公司</label>
+            <label>当前/最近公司</label>
             <input type="text" name="workExperience.currentCompany" placeholder="腾讯科技有限公司">
           </div>
           <div class="form-group">
-            <label>当前 / 最近职位</label>
+            <label>当前/最近职位</label>
             <input type="text" name="workExperience.currentPosition" placeholder="软件工程师">
           </div>
         </div>
-
         <div class="section-title" style="margin-top:20px">专业技能</div>
         <div class="form-group full">
-          <label>技能描述</label>
-          <textarea name="skills" rows="4" placeholder="熟练掌握 Python、Java；了解 React、Vue；有 AWS 使用经验..."></textarea>
+          <textarea name="skills" rows="4" placeholder="熟练掌握 Python、Java；了解 React、Vue..."></textarea>
         </div>
-
-        <div class="section-title" style="margin-top:20px">获奖经历</div>
+        <div class="section-title" style="margin-top:16px">获奖经历</div>
         <div class="form-group full">
-          <label>获奖 / 荣誉</label>
           <textarea name="awards" rows="3" placeholder="2022年国家奖学金；ACM 区域赛铜奖..."></textarea>
         </div>
       </div>
@@ -193,7 +270,7 @@
         <div class="form-grid">
           <div class="form-group">
             <label>应聘职位</label>
-            <input type="text" name="jobIntention.position" placeholder="软件工程师 / 产品经理">
+            <input type="text" name="jobIntention.position" placeholder="软件工程师">
           </div>
           <div class="form-group">
             <label>工作性质</label>
@@ -210,19 +287,17 @@
           </div>
           <div class="form-group">
             <label>期望薪资</label>
-            <input type="text" name="jobIntention.salary" placeholder="15k-20k 或 面议">
+            <input type="text" name="jobIntention.salary" placeholder="15k-20k">
           </div>
           <div class="form-group">
             <label>最快到岗时间</label>
-            <input type="text" name="jobIntention.entryDate" placeholder="随时 / 一个月内 / 具体日期">
+            <input type="text" name="jobIntention.entryDate" placeholder="随时 / 一个月内">
           </div>
         </div>
-
         <div class="section-title" style="margin-top:20px">自我介绍</div>
         <div class="form-group full">
-          <label>自我介绍 / 个人简介</label>
-          <textarea name="selfIntro" rows="6" placeholder="本人毕业于XXX大学XXX专业，有X年工作经验，擅长..."></textarea>
-          <div class="field-hint">此内容将用于填写「自我介绍」「个人简介」「Cover Letter」等文本框</div>
+          <textarea name="selfIntro" rows="6" placeholder="本人毕业于XXX大学，有X年工作经验..."></textarea>
+          <div class="field-hint">填写网申「自我介绍」「个人简介」时会使用此内容</div>
         </div>
       </div>
 
@@ -250,65 +325,66 @@
             </select>
           </div>
           <div class="form-group">
-            <label>英语四级分数</label>
+            <label>英语四级</label>
             <input type="text" name="cet4" placeholder="560">
           </div>
           <div class="form-group">
-            <label>英语六级分数</label>
+            <label>英语六级</label>
             <input type="text" name="cet6" placeholder="520">
           </div>
           <div class="form-group">
-            <label>驾照类型</label>
+            <label>驾照</label>
             <input type="text" name="driversLicense" placeholder="C1">
           </div>
           <div class="form-group">
-            <label>身高 (cm)</label>
+            <label>身高(cm)</label>
             <input type="text" name="height" placeholder="175">
           </div>
           <div class="form-group">
-            <label>体重 (kg)</label>
+            <label>体重(kg)</label>
             <input type="text" name="weight" placeholder="65">
           </div>
           <div class="form-group">
             <label>应聘信息来源</label>
-            <input type="text" name="referrer" placeholder="招聘网站 / 朋友推荐">
+            <input type="text" name="referrer" placeholder="招聘网站">
           </div>
         </div>
       </div>
 
       <!-- ──────── AI 设置 ──────── -->
       <div class="tab-panel" id="tab-ai">
-        <div class="section-title">AI 辅助填写设置</div>
-        <p class="hint-text">开启后，对于规则无法识别的字段，插件将调用 Claude AI 进行智能分析并自动填写。</p>
-
-        <div class="form-group">
-          <label class="toggle-label">
-            <input type="checkbox" name="settings.useAI" id="use-ai">
-            <span class="toggle-text">启用 AI 辅助填写</span>
-          </label>
-        </div>
-
-        <div id="ai-config" class="ai-config hidden">
-          <div class="form-group">
+        <div class="section-title">Claude AI 配置</div>
+        <p class="hint-text">
+          插件使用 Claude AI 来：①解析上传的简历文件 ②填写复杂表单字段。<br>
+          API Key 仅保存在本地浏览器，绝不上传至任何服务器。
+        </p>
+        <div class="form-grid">
+          <div class="form-group full">
             <label>Claude API Key</label>
-            <input type="password" name="settings.apiKey" placeholder="sk-ant-api03-...">
+            <input type="password" name="settings.apiKey" id="api-key-input" placeholder="sk-ant-api03-...">
             <div class="field-hint">
-              API Key 仅保存在本地，不会上传至任何服务器。<br>
-              获取地址：console.anthropic.com
+              获取地址：<a href="https://console.anthropic.com" target="_blank">console.anthropic.com</a>（注册后免费获得额度）
             </div>
           </div>
           <div class="form-group">
-            <label>模型选择</label>
+            <label>解析简历用模型</label>
             <select name="settings.model">
-              <option value="claude-haiku-4-5-20251001">Claude Haiku（快速·便宜）</option>
-              <option value="claude-sonnet-4-6">Claude Sonnet（均衡）</option>
+              <option value="claude-sonnet-4-6">Claude Sonnet（推荐，解析最准）</option>
+              <option value="claude-haiku-4-5-20251001">Claude Haiku（更快更便宜）</option>
             </select>
+          </div>
+          <div class="form-group">
+            <label>自动填写辅助</label>
+            <label class="toggle-label">
+              <input type="checkbox" name="settings.useAI" id="use-ai">
+              <span class="toggle-text">开启 AI 辅助填写（填写无法识别的字段）</span>
+            </label>
           </div>
         </div>
 
         <div class="section-title" style="margin-top:24px">数据管理</div>
         <div class="action-row">
-          <button type="button" class="btn btn-outline" id="btn-export">📥 导出简历数据 (JSON)</button>
+          <button type="button" class="btn btn-outline" id="btn-export">📥 导出简历数据</button>
           <button type="button" class="btn btn-outline" id="btn-import">📤 导入简历数据</button>
           <input type="file" id="import-file" accept=".json" style="display:none">
         </div>
@@ -317,12 +393,13 @@
 
     </form>
 
-    <!-- 底部保存按钮 -->
-    <div class="bottom-bar">
+    <!-- 底部保存按钮（非上传标签页时显示） -->
+    <div class="bottom-bar" id="bottom-bar">
       <button type="button" class="btn btn-primary" id="btn-save">💾 保存设置</button>
     </div>
   </div>
 
+  <script src="../libs/mammoth.min.js"></script>
   <script src="options.js"></script>
 </body>
 </html>
