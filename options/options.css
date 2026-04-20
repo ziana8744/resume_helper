@@ -88,15 +88,60 @@ a { color: #667eea; }
 .upload-hero h2 { font-size: 22px; font-weight: 700; color: #1a1a2e; margin-bottom: 8px; }
 .upload-hero p { font-size: 14px; color: #888; line-height: 1.6; }
 
-/* API Key 快速配置 */
-.quick-api-box {
-  background: #fffbeb;
-  border: 1.5px solid #fcd34d;
-  border-radius: 10px;
-  padding: 14px 16px;
-  margin-bottom: 18px;
+/* 三种模式选择 */
+.mode-selector { margin-bottom: 20px; }
+.mode-title { font-size: 13px; font-weight: 700; color: #555; margin-bottom: 12px; }
+.mode-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.mode-card {
+  border: 2px solid #e0e0e0;
+  border-radius: 12px;
+  padding: 16px 12px;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.15s;
+  position: relative;
+  background: white;
 }
-.quick-api-title { font-size: 13px; font-weight: 600; color: #92400e; margin-bottom: 10px; }
+.mode-card:hover { border-color: #667eea; background: #f8f9ff; transform: translateY(-2px); }
+.mode-card.active { border-color: #667eea; background: #f0f4ff; }
+.mode-icon { font-size: 28px; margin-bottom: 8px; }
+.mode-name { font-size: 13px; font-weight: 700; color: #333; margin-bottom: 6px; }
+.mode-desc { font-size: 11px; color: #888; line-height: 1.5; }
+.mode-badge {
+  position: absolute; top: 8px; right: 8px;
+  font-size: 10px; font-weight: 700;
+  padding: 2px 6px; border-radius: 10px;
+}
+.mode-badge.free { background: #dcfce7; color: #16a34a; }
+.mode-badge.cheap { background: #fef3c7; color: #d97706; }
+.mode-badge.premium { background: #ede9fe; color: #7c3aed; }
+
+/* 模式面板 */
+.mode-panel {
+  background: #f8f9ff;
+  border: 1.5px solid #e0e7ff;
+  border-radius: 12px;
+  padding: 16px;
+  margin-bottom: 16px;
+}
+.panel-header {
+  display: flex; justify-content: space-between; align-items: center;
+  font-size: 14px; font-weight: 700; color: #333;
+  margin-bottom: 14px;
+}
+.btn-back {
+  font-size: 12px; color: #667eea; cursor: pointer;
+  background: none; border: none; padding: 0;
+}
+.btn-back:hover { text-decoration: underline; }
+
+.deepseek-guide {
+  background: white; border-radius: 8px; padding: 12px 14px;
+  margin-bottom: 12px; font-size: 13px; color: #555; line-height: 1.8;
+}
+.deepseek-guide ol { padding-left: 18px; }
+
+/* API Key 快速配置 */
 .quick-api-row { display: flex; gap: 8px; }
 
 /* 拖拽上传区 */

@@ -1,25 +1,44 @@
 /**
  * Options 页面脚本
- * 核心功能：上传 Word/PDF → AI 解析 → 填充表单
+ * 三种模式：① 粘贴文字（免费）② DeepSeek ③ Claude
  */
 
 // ──────────────────────────────────────────────
 //  Tab 切换
 // ──────────────────────────────────────────────
-let currentTab = "upload";
-
 document.querySelectorAll(".tab").forEach(tab => {
   tab.addEventListener("click", () => {
     document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
     document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
     tab.classList.add("active");
-    currentTab = tab.dataset.tab;
-    document.getElementById(`tab-${currentTab}`).classList.add("active");
-    // 上传页不显示底部保存按钮
+    document.getElementById(`tab-${tab.dataset.tab}`).classList.add("active");
     document.getElementById("bottom-bar").style.display =
-      currentTab === "upload" ? "none" : "flex";
+      tab.dataset.tab === "upload" ? "none" : "flex";
   });
 });
+
+// ──────────────────────────────────────────────
+//  模式切换
+// ──────────────────────────────────────────────
+function selectMode(mode) {
+  document.getElementById("mode-selector").classList.add("hidden");
+  document.getElementById("upload-tips").classList.add("hidden");
+  document.getElementById("existing-resume").classList.add("hidden");
+  document.querySelectorAll(".mode-panel").forEach(p => p.classList.add("hidden"));
+  document.getElementById(`panel-${mode}`).classList.remove("hidden");
+}
+
+function backToModeSelect() {
+  document.querySelectorAll(".mode-panel").forEach(p => p.classList.add("hidden"));
+  document.getElementById("parse-progress").classList.add("hidden");
+  document.getElementById("parse-result").classList.add("hidden");
+  document.getElementById("mode-selector").classList.remove("hidden");
+  document.getElementById("upload-tips").classList.remove("hidden");
+  // 如果有已存简历就显示
+  chrome.storage.local.get("resume", d => {
+    if (d.resume?.name) showExistingResume(d.resume);
+  });
+}
 
 // ──────────────────────────────────────────────
 //  初始化
@@ -29,287 +48,270 @@ async function init() {
   const resume = data.resume;
   const settings = data.settings || {};
 
-  // 填充表单字段
   fillFormFromObject(resume || {}, "");
   fillFormFromObject(settings, "settings.");
 
-  // 显示已有简历
-  if (resume && resume.name) {
-    showExistingResume(resume);
-    document.getElementById("quick-api-box").classList.add("hidden");
-  }
-
-  // 隐藏 API Key 配置框（如果已配置）
+  if (resume?.name) showExistingResume(resume);
   if (settings.apiKey) {
-    document.getElementById("quick-api-box").classList.add("hidden");
-    document.getElementById("quick-api-key").value = settings.apiKey;
+    // 预填 Key 到对应输入框
+    if (settings.apiType === "deepseek") {
+      document.getElementById("deepseek-api-key").value = settings.apiKey;
+    } else {
+      document.getElementById("claude-api-key").value = settings.apiKey;
+    }
   }
-
-  // 隐藏底部保存按钮（当前在上传页）
-  document.getElementById("bottom-bar").style.display = "none";
-
-  // AI 开关
   if (settings.useAI) document.getElementById("use-ai").checked = true;
+  document.getElementById("bottom-bar").style.display = "none";
 }
 
 // ──────────────────────────────────────────────
-//  快速保存 API Key
+//  模式1：粘贴文字（免费规则解析）
 // ──────────────────────────────────────────────
-document.getElementById("btn-save-api-key").addEventListener("click", async () => {
-  const key = document.getElementById("quick-api-key").value.trim();
-  if (!key) { showToast("请输入 API Key", "error"); return; }
-
-  const data = await chrome.storage.local.get("settings");
-  const settings = data.settings || {};
-  settings.apiKey = key;
-  await chrome.storage.local.set({ settings });
-
-  // 同步到设置页面输入框
-  document.querySelector("[name='settings.apiKey']").value = key;
-
-  document.getElementById("quick-api-box").classList.add("hidden");
-  showToast("✅ API Key 已保存", "success");
-});
-
-// ──────────────────────────────────────────────
-//  文件上传 & 解析
-// ──────────────────────────────────────────────
-const dropZone = document.getElementById("drop-zone");
-const fileInput = document.getElementById("file-input");
-
-// 拖拽事件
-dropZone.addEventListener("dragover", e => {
-  e.preventDefault();
-  dropZone.classList.add("drag-over");
-});
-dropZone.addEventListener("dragleave", () => dropZone.classList.remove("drag-over"));
-dropZone.addEventListener("drop", e => {
-  e.preventDefault();
-  dropZone.classList.remove("drag-over");
-  const file = e.dataTransfer.files[0];
-  if (file) handleFile(file);
-});
-
-// 点击选择文件
-fileInput.addEventListener("change", e => {
-  const file = e.target.files[0];
-  if (file) handleFile(file);
-  e.target.value = "";
-});
-
-// 拖拽区点击也能选文件
-dropZone.addEventListener("click", (e) => {
-  if (e.target.tagName !== "BUTTON") fileInput.click();
-});
-
-async function handleFile(file) {
-  const ext = file.name.split(".").pop().toLowerCase();
-  if (!["docx", "pdf"].includes(ext)) {
-    showToast("❌ 仅支持 .docx（Word）和 .pdf 格式", "error");
+document.getElementById("btn-parse-free").addEventListener("click", async () => {
+  const text = document.getElementById("resume-text-input").value.trim();
+  if (!text || text.length < 20) {
+    showToast("❌ 请先粘贴简历文字内容", "error");
     return;
   }
 
-  // 检查 API Key
-  const data = await chrome.storage.local.get("settings");
-  const apiKey = data.settings?.apiKey || document.getElementById("quick-api-key").value.trim();
-  const model = data.settings?.model || "claude-sonnet-4-6";
+  showProgress("正在识别简历信息...");
 
+  // 发给 background 做规则解析
+  const response = await chrome.runtime.sendMessage({
+    type: "PARSE_TEXT_FREE",
+    payload: { text }
+  });
+
+  hideProgress();
+
+  if (response.error) {
+    showToast("❌ " + response.error, "error");
+    return;
+  }
+
+  showParseResult(response.resume, "检查以下识别结果，不准确的字段可手动在「基本信息」等标签页修改");
+});
+
+// ──────────────────────────────────────────────
+//  模式2：DeepSeek API
+// ──────────────────────────────────────────────
+document.getElementById("btn-save-deepseek-key").addEventListener("click", async () => {
+  await saveApiKey("deepseek", document.getElementById("deepseek-api-key").value.trim());
+});
+
+setupDropZone("drop-zone-ds", "file-input-ds", [".docx"], async (file) => {
+  const apiKey = await getApiKey("deepseek");
   if (!apiKey) {
-    showToast("❌ 请先配置 Claude API Key", "error");
-    document.getElementById("quick-api-box").classList.remove("hidden");
+    showToast("❌ 请先填写并保存 DeepSeek API Key", "error");
     return;
   }
 
-  // 显示进度
-  dropZone.classList.add("hidden");
-  document.getElementById("existing-resume").classList.add("hidden");
-  document.getElementById("parse-result").classList.add("hidden");
-  document.getElementById("parse-progress").classList.remove("hidden");
-  setProgress("正在读取文件...");
-
+  showProgress("正在读取 Word 文件...");
   try {
-    let resume;
+    const arrayBuffer = await file.arrayBuffer();
+    const result = await mammoth.extractRawText({ arrayBuffer });
+    const text = result.value;
+    if (!text?.trim()) throw new Error("Word 文件内容为空");
 
+    setProgressText("DeepSeek AI 正在解析简历（约5-15秒）...");
+    const settings = await getSettings();
+    const response = await chrome.runtime.sendMessage({
+      type: "PARSE_RESUME_WITH_AI",
+      payload: { text, apiKey, apiType: "deepseek", model: "deepseek-chat" }
+    });
+
+    hideProgress();
+    if (response.error) throw new Error(response.error);
+    showParseResult(response.resume);
+  } catch (e) {
+    hideProgress();
+    showToast("❌ " + e.message, "error");
+  }
+});
+
+// ──────────────────────────────────────────────
+//  模式3：Claude API
+// ──────────────────────────────────────────────
+document.getElementById("btn-save-claude-key").addEventListener("click", async () => {
+  await saveApiKey("claude", document.getElementById("claude-api-key").value.trim());
+});
+
+setupDropZone("drop-zone-claude", "file-input-claude", [".docx", ".pdf"], async (file) => {
+  const apiKey = await getApiKey("claude");
+  if (!apiKey) {
+    showToast("❌ 请先填写并保存 Claude API Key", "error");
+    return;
+  }
+
+  const ext = file.name.split(".").pop().toLowerCase();
+  const settings = await getSettings();
+  const model = settings.model || "claude-sonnet-4-6";
+
+  showProgress("正在读取文件...");
+  try {
+    let response;
     if (ext === "pdf") {
-      resume = await parsePDF(file, apiKey, model);
+      setProgressText("Claude AI 正在读取 PDF（约10-20秒）...");
+      const base64 = await fileToBase64(file);
+      response = await chrome.runtime.sendMessage({
+        type: "PARSE_PDF_WITH_AI",
+        payload: { base64, apiKey, model }
+      });
     } else {
-      resume = await parseDocx(file, apiKey, model);
+      const arrayBuffer = await file.arrayBuffer();
+      const result = await mammoth.extractRawText({ arrayBuffer });
+      const text = result.value;
+      if (!text?.trim()) throw new Error("Word 文件内容为空");
+      setProgressText("Claude AI 正在解析简历（约10-20秒）...");
+      response = await chrome.runtime.sendMessage({
+        type: "PARSE_RESUME_WITH_AI",
+        payload: { text, apiKey, apiType: "claude", model }
+      });
     }
 
-    document.getElementById("parse-progress").classList.add("hidden");
-    showParseResult(resume);
-  } catch (err) {
-    document.getElementById("parse-progress").classList.add("hidden");
-    dropZone.classList.remove("hidden");
-    showToast("❌ 解析失败：" + err.message, "error");
+    hideProgress();
+    if (response.error) throw new Error(response.error);
+    showParseResult(response.resume);
+  } catch (e) {
+    hideProgress();
+    showToast("❌ " + e.message, "error");
   }
-}
+});
 
-/** 解析 PDF：读取 base64 → 发给 Claude 的 document API */
-async function parsePDF(file, apiKey, model) {
-  setProgress("正在读取 PDF 文件...");
-  const base64 = await fileToBase64(file);
+// ──────────────────────────────────────────────
+//  拖拽上传区通用设置
+// ──────────────────────────────────────────────
+function setupDropZone(dropZoneId, inputId, acceptExts, onFile) {
+  const zone = document.getElementById(dropZoneId);
+  const input = document.getElementById(inputId);
 
-  setProgress("AI 正在识别简历内容（约需 10-20 秒）...");
-  const response = await chrome.runtime.sendMessage({
-    type: "PARSE_PDF_WITH_AI",
-    payload: { base64, apiKey, model }
+  zone.addEventListener("dragover", e => { e.preventDefault(); zone.classList.add("drag-over"); });
+  zone.addEventListener("dragleave", () => zone.classList.remove("drag-over"));
+  zone.addEventListener("drop", e => {
+    e.preventDefault();
+    zone.classList.remove("drag-over");
+    const file = e.dataTransfer.files[0];
+    if (file && isAccepted(file, acceptExts)) onFile(file);
+    else showToast("❌ 文件格式不支持", "error");
   });
-
-  if (response.error) throw new Error(response.error);
-  return response.resume;
-}
-
-/** 解析 DOCX：mammoth 提取文本 → Claude 解析 */
-async function parseDocx(file, apiKey, model) {
-  setProgress("正在解析 Word 文件...");
-
-  // mammoth 提取纯文本
-  const arrayBuffer = await file.arrayBuffer();
-  const result = await mammoth.extractRawText({ arrayBuffer });
-  const text = result.value;
-
-  if (!text || text.trim().length < 10) {
-    throw new Error("Word 文件内容为空或无法读取");
-  }
-
-  setProgress("AI 正在识别简历内容（约需 10-20 秒）...");
-  const response = await chrome.runtime.sendMessage({
-    type: "PARSE_RESUME_WITH_AI",
-    payload: { text, apiKey, model }
-  });
-
-  if (response.error) throw new Error(response.error);
-  return response.resume;
-}
-
-function fileToBase64(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      // 去掉 data:...;base64, 前缀
-      const base64 = reader.result.split(",")[1];
-      resolve(base64);
-    };
-    reader.onerror = reject;
-    reader.readAsDataURL(file);
+  zone.addEventListener("click", e => { if (e.target.tagName !== "BUTTON") input.click(); });
+  input.addEventListener("change", e => {
+    const file = e.target.files[0];
+    if (file) onFile(file);
+    e.target.value = "";
   });
 }
 
-function setProgress(text) {
-  document.getElementById("progress-text").textContent = text;
+function isAccepted(file, exts) {
+  return exts.some(ext => file.name.toLowerCase().endsWith(ext));
 }
 
 // ──────────────────────────────────────────────
-//  显示解析结果预览
+//  解析结果展示 & 保存
 // ──────────────────────────────────────────────
 let pendingResume = null;
 
-function showParseResult(resume) {
+function showParseResult(resume, extraMsg) {
   pendingResume = resume;
 
   const previewEl = document.getElementById("result-preview");
   previewEl.innerHTML = "";
 
-  const displayFields = [
-    ["姓名", resume.name],
-    ["性别", resume.gender],
-    ["出生日期", resume.birthday],
-    ["手机号", resume.phone],
-    ["邮箱", resume.email],
-    ["学历", resume.education?.degree],
-    ["毕业院校", resume.education?.school],
-    ["专业", resume.education?.major],
-    ["毕业时间", resume.education?.graduationDate],
+  if (extraMsg) {
+    const msg = document.createElement("div");
+    msg.style.cssText = "font-size:12px;color:#666;margin-bottom:10px;padding:8px;background:#fffbeb;border-radius:6px;";
+    msg.textContent = "💡 " + extraMsg;
+    previewEl.appendChild(msg);
+  }
+
+  const fields = [
+    ["姓名", resume.name], ["性别", resume.gender], ["出生日期", resume.birthday],
+    ["手机号", resume.phone], ["邮箱", resume.email],
+    ["学历", resume.education?.degree], ["毕业院校", resume.education?.school],
+    ["专业", resume.education?.major], ["毕业时间", resume.education?.graduationDate],
     ["工作年限", resume.workExperience?.years],
     ["当前公司", resume.workExperience?.currentCompany],
     ["当前职位", resume.workExperience?.currentPosition],
     ["期望职位", resume.jobIntention?.position],
     ["期望薪资", resume.jobIntention?.salary],
     ["期望城市", resume.jobIntention?.city],
-    ["自我介绍", resume.selfIntro ? resume.selfIntro.substring(0, 60) + "..." : ""],
-    ["专业技能", resume.skills ? resume.skills.substring(0, 60) + "..." : ""],
+    ["专业技能", resume.skills ? resume.skills.substring(0, 60) + "…" : ""],
+    ["自我介绍", resume.selfIntro ? resume.selfIntro.substring(0, 80) + "…" : ""],
   ];
 
-  for (const [label, value] of displayFields) {
+  let filledCount = 0;
+  for (const [label, value] of fields) {
     if (!value) continue;
+    filledCount++;
     const item = document.createElement("div");
     item.className = "preview-item";
     item.innerHTML = `<span class="preview-label">${label}</span><span class="preview-value">${escapeHtml(String(value))}</span>`;
     previewEl.appendChild(item);
   }
 
+  if (filledCount === 0) {
+    previewEl.innerHTML = `<div style="color:#e53935;text-align:center;padding:20px">未能识别到简历信息，建议改用「DeepSeek/Claude AI 解析」模式</div>`;
+  }
+
+  // 隐藏所有面板，显示结果
+  document.querySelectorAll(".mode-panel").forEach(p => p.classList.add("hidden"));
   document.getElementById("parse-result").classList.remove("hidden");
+  document.getElementById("mode-selector").classList.add("hidden");
 }
 
-// 确认保存
 document.getElementById("btn-confirm-resume").addEventListener("click", async () => {
   if (!pendingResume) return;
-
   await chrome.storage.local.set({ resume: pendingResume });
-
-  // 填充设置页面表单
   fillFormFromObject(pendingResume, "");
 
-  // 更新显示
   document.getElementById("parse-result").classList.add("hidden");
-  dropZone.classList.remove("hidden");
   showExistingResume(pendingResume);
-  pendingResume = null;
+  document.getElementById("mode-selector").classList.remove("hidden");
+  document.getElementById("upload-tips").classList.remove("hidden");
 
-  showToast(`✅ 简历已保存！${pendingResume?.name ? pendingResume.name + "，" : ""}现在可以去任意招聘网站使用了`, "success");
-  showToast("✅ 简历已保存！现在可以去任意招聘网站一键填写了", "success");
+  showToast("✅ 简历已保存！打开任意招聘网站，点击右下角 📝 按钮即可一键填写", "success");
+  pendingResume = null;
 });
 
-// 重新上传
 document.getElementById("btn-re-upload").addEventListener("click", () => {
   document.getElementById("parse-result").classList.add("hidden");
-  dropZone.classList.remove("hidden");
+  backToModeSelect();
   pendingResume = null;
 });
 
 // ──────────────────────────────────────────────
-//  显示已有简历
+//  已有简历显示
 // ──────────────────────────────────────────────
 function showExistingResume(resume) {
   const el = document.getElementById("existing-resume");
   document.getElementById("existing-name").textContent =
-    `👤 ${resume.name || "未知姓名"} · ${resume.education?.degree || ""} · ${resume.education?.school || ""}`;
+    `👤 ${resume.name || "未知"} · ${resume.education?.degree || ""} · ${resume.education?.school || ""}`;
   document.getElementById("existing-detail").textContent =
     `${resume.phone || ""} · ${resume.email || ""} · 期望：${resume.jobIntention?.position || "未填写"}`;
   el.classList.remove("hidden");
-  dropZone.classList.add("hidden");
 }
 
-// 重新上传按钮
 document.getElementById("btn-update-resume").addEventListener("click", () => {
   document.getElementById("existing-resume").classList.add("hidden");
-  dropZone.classList.remove("hidden");
 });
 
 // ──────────────────────────────────────────────
-//  保存手动填写的表单
+//  手动保存表单
 // ──────────────────────────────────────────────
 document.getElementById("btn-save").addEventListener("click", async () => {
   const form = document.getElementById("resume-form");
-  const resume = {};
-  const settings = {};
+  const resume = {}, settings = {};
 
   form.querySelectorAll("[name]").forEach(el => {
     const name = el.name;
-    const isSettings = name.startsWith("settings.");
     const value = el.type === "checkbox" ? el.checked : el.value.trim();
     if (!value && value !== false) return;
-    if (isSettings) {
-      settings[name.replace("settings.", "")] = value;
-    } else {
-      setNestedValue(resume, name, value);
-    }
+    if (name.startsWith("settings.")) settings[name.replace("settings.", "")] = value;
+    else setNestedValue(resume, name, value);
   });
 
   await chrome.storage.local.set({ resume, settings });
   showToast("✅ 设置已保存！", "success");
-
   if (resume.name) showExistingResume(resume);
 });
 
@@ -335,8 +337,7 @@ document.getElementById("import-file").addEventListener("change", async e => {
   const file = e.target.files[0];
   if (!file) return;
   try {
-    const text = await file.text();
-    const data = JSON.parse(text);
+    const data = JSON.parse(await file.text());
     if (data.resume) {
       await chrome.storage.local.set({ resume: data.resume, settings: data.settings || {} });
       await init();
@@ -351,18 +352,64 @@ document.getElementById("import-file").addEventListener("change", async e => {
 });
 
 document.getElementById("btn-clear").addEventListener("click", async () => {
-  if (!confirm("确定要清空所有简历数据吗？")) return;
+  if (!confirm("确定清空所有数据吗？")) return;
   await chrome.storage.local.clear();
   document.getElementById("resume-form").reset();
   document.getElementById("existing-resume").classList.add("hidden");
-  dropZone.classList.remove("hidden");
-  document.getElementById("quick-api-box").classList.remove("hidden");
-  showToast("✅ 数据已清空", "success");
+  showToast("✅ 已清空", "success");
 });
 
 // ──────────────────────────────────────────────
 //  工具函数
 // ──────────────────────────────────────────────
+async function saveApiKey(type, key) {
+  if (!key) { showToast("❌ 请输入 API Key", "error"); return; }
+  const data = await chrome.storage.local.get("settings");
+  const settings = data.settings || {};
+  settings.apiKey = key;
+  settings.apiType = type;
+  await chrome.storage.local.set({ settings });
+  document.querySelector("[name='settings.apiKey']").value = key;
+  showToast("✅ API Key 已保存", "success");
+}
+
+async function getApiKey(type) {
+  // 先看对应输入框，再看存储
+  const inputId = type === "deepseek" ? "deepseek-api-key" : "claude-api-key";
+  const inputVal = document.getElementById(inputId).value.trim();
+  if (inputVal) return inputVal;
+  const data = await chrome.storage.local.get("settings");
+  if (data.settings?.apiType === type) return data.settings.apiKey || "";
+  return "";
+}
+
+async function getSettings() {
+  const data = await chrome.storage.local.get("settings");
+  return data.settings || {};
+}
+
+function showProgress(text) {
+  document.getElementById("parse-progress").classList.remove("hidden");
+  document.getElementById("progress-text").textContent = text;
+}
+
+function setProgressText(text) {
+  document.getElementById("progress-text").textContent = text;
+}
+
+function hideProgress() {
+  document.getElementById("parse-progress").classList.add("hidden");
+}
+
+function fileToBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result.split(",")[1]);
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
 function fillFormFromObject(obj, prefix) {
   if (!obj) return;
   for (const [key, value] of Object.entries(obj)) {
@@ -395,9 +442,8 @@ function showToast(msg, type) {
   const toast = document.getElementById("toast");
   toast.textContent = msg;
   toast.className = `toast ${type}`;
-  clearTimeout(toast._timer);
-  toast._timer = setTimeout(() => toast.classList.add("hidden"), 4000);
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => toast.classList.add("hidden"), 4000);
 }
 
-// 启动
 init();

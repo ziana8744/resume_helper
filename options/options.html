@@ -38,30 +38,111 @@
           <p>支持 Word (.docx) 和 PDF 格式，上传后 AI 自动提取所有字段，无需手动填写</p>
         </div>
 
-        <!-- API Key 快速配置（上传前必须） -->
-        <div class="quick-api-box" id="quick-api-box">
-          <div class="quick-api-title">⚠️ 首次使用需要配置 Claude API Key</div>
-          <div class="quick-api-row">
-            <input type="password" id="quick-api-key" placeholder="sk-ant-api03-..." style="flex:1">
-            <button type="button" class="btn btn-sm" id="btn-save-api-key">保存</button>
-          </div>
-          <div class="field-hint" style="margin-top:6px">
-            API Key 免费申请：<a href="https://console.anthropic.com" target="_blank">console.anthropic.com</a>（需要注册）
+        <!-- 三种模式选择 -->
+        <div class="mode-selector" id="mode-selector">
+          <div class="mode-title">选择使用方式</div>
+          <div class="mode-cards">
+            <div class="mode-card" id="mode-free" onclick="selectMode('free')">
+              <div class="mode-icon">📋</div>
+              <div class="mode-name">粘贴简历文字</div>
+              <div class="mode-desc">完全免费，不需要 API Key<br>把简历内容复制粘贴进来</div>
+              <div class="mode-badge free">免费</div>
+            </div>
+            <div class="mode-card" id="mode-deepseek" onclick="selectMode('deepseek')">
+              <div class="mode-icon">🚀</div>
+              <div class="mode-name">DeepSeek AI 解析</div>
+              <div class="mode-desc">上传 Word 文件，AI 自动识别<br>国内服务，支持支付宝充值</div>
+              <div class="mode-badge cheap">极便宜</div>
+            </div>
+            <div class="mode-card" id="mode-claude" onclick="selectMode('claude')">
+              <div class="mode-icon">🤖</div>
+              <div class="mode-name">Claude AI 解析</div>
+              <div class="mode-desc">支持 Word + PDF，识别最准<br>需要境外信用卡</div>
+              <div class="mode-badge premium">高精度</div>
+            </div>
           </div>
         </div>
 
-        <!-- 拖拽上传区 -->
-        <div class="drop-zone" id="drop-zone">
-          <div class="drop-icon">📂</div>
-          <div class="drop-text">拖拽文件到这里，或点击选择文件</div>
-          <div class="drop-hint">支持 .docx（Word）· .pdf 格式</div>
-          <input type="file" id="file-input" accept=".docx,.pdf" style="display:none">
-          <button type="button" class="btn btn-outline" onclick="document.getElementById('file-input').click()" style="margin-top:12px">
-            选择简历文件
+        <!-- 模式1：粘贴文字（免费） -->
+        <div class="mode-panel hidden" id="panel-free">
+          <div class="panel-header">
+            <span>📋 粘贴简历文字模式（免费）</span>
+            <button type="button" class="btn-back" onclick="backToModeSelect()">← 返回</button>
+          </div>
+          <div class="form-group">
+            <label>把你的简历内容复制粘贴到下方</label>
+            <textarea id="resume-text-input" rows="14" placeholder="姓名：张三
+性别：男
+出生日期：1999-01-01
+手机：13800138000
+邮箱：zhangsan@email.com
+学历：本科
+毕业院校：北京大学
+专业：计算机科学与技术
+毕业时间：2023-07
+期望职位：软件工程师
+期望薪资：15k-20k
+...（把你简历里的文字粘贴进来即可）"></textarea>
+          </div>
+          <button type="button" class="btn btn-primary" id="btn-parse-free" style="width:100%">
+            🔍 识别并提取简历信息
           </button>
         </div>
 
-        <!-- 解析进度 -->
+        <!-- 模式2：DeepSeek API -->
+        <div class="mode-panel hidden" id="panel-deepseek">
+          <div class="panel-header">
+            <span>🚀 DeepSeek AI 解析模式</span>
+            <button type="button" class="btn-back" onclick="backToModeSelect()">← 返回</button>
+          </div>
+          <div class="deepseek-guide">
+            <strong>获取 DeepSeek API Key（免费注册，按量付费）：</strong>
+            <ol>
+              <li>打开 <a href="https://platform.deepseek.com" target="_blank">platform.deepseek.com</a></li>
+              <li>注册账号（手机号即可）→ 充值 1 元（够用很久）</li>
+              <li>在「API Keys」页面创建一个 Key，复制粘贴到下方</li>
+            </ol>
+          </div>
+          <div class="quick-api-row" style="margin-bottom:12px">
+            <input type="password" id="deepseek-api-key" placeholder="sk-..." style="flex:1">
+            <button type="button" class="btn btn-sm" id="btn-save-deepseek-key">保存</button>
+          </div>
+          <div class="drop-zone" id="drop-zone-ds" style="margin-bottom:0">
+            <div class="drop-icon">📂</div>
+            <div class="drop-text">拖拽 Word 文件到这里，或点击选择</div>
+            <div class="drop-hint">支持 .docx（Word）格式</div>
+            <input type="file" id="file-input-ds" accept=".docx" style="display:none">
+            <button type="button" class="btn btn-outline" onclick="document.getElementById('file-input-ds').click()" style="margin-top:12px">
+              选择 Word 简历
+            </button>
+          </div>
+        </div>
+
+        <!-- 模式3：Claude API -->
+        <div class="mode-panel hidden" id="panel-claude">
+          <div class="panel-header">
+            <span>🤖 Claude AI 解析模式</span>
+            <button type="button" class="btn-back" onclick="backToModeSelect()">← 返回</button>
+          </div>
+          <div class="quick-api-row" style="margin-bottom:12px">
+            <input type="password" id="claude-api-key" placeholder="sk-ant-api03-..." style="flex:1">
+            <button type="button" class="btn btn-sm" id="btn-save-claude-key">保存</button>
+          </div>
+          <div class="field-hint" style="margin-bottom:12px">
+            获取地址：<a href="https://console.anthropic.com" target="_blank">console.anthropic.com</a>（需要境外信用卡）
+          </div>
+          <div class="drop-zone" id="drop-zone-claude" style="margin-bottom:0">
+            <div class="drop-icon">📂</div>
+            <div class="drop-text">拖拽文件到这里，或点击选择</div>
+            <div class="drop-hint">支持 .docx（Word）· .pdf 格式</div>
+            <input type="file" id="file-input-claude" accept=".docx,.pdf" style="display:none">
+            <button type="button" class="btn btn-outline" onclick="document.getElementById('file-input-claude').click()" style="margin-top:12px">
+              选择简历文件
+            </button>
+          </div>
+        </div>
+
+        <!-- 解析进度（共用） -->
         <div class="parse-progress hidden" id="parse-progress">
           <div class="progress-spinner"></div>
           <div class="progress-text" id="progress-text">正在读取文件...</div>
@@ -94,11 +175,11 @@
           <button type="button" class="btn btn-outline btn-sm" id="btn-update-resume">重新上传</button>
         </div>
 
-        <div class="upload-tips">
+        <div class="upload-tips" id="upload-tips">
           <div class="tips-title">使用说明</div>
           <div class="tip-item">
             <span class="tip-num">1</span>
-            <span>配置 Claude API Key（一次性，永久有效）</span>
+            <span>选择一种简历录入方式（推荐「粘贴文字」，完全免费）</span>
           </div>
           <div class="tip-item">
             <span class="tip-num">2</span>
